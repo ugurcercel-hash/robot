@@ -1,0 +1,854 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#04070d">
+<title>Robot Yüz</title>
+<style>
+:root { color-scheme: dark; --bg:#04070d; --eye:#6ec6ff; --fg:#cfe9fb; --line:rgba(110,198,255,.3); --btn:rgba(110,198,255,.12); --font:-apple-system,"Segoe UI",system-ui,sans-serif; }
+[hidden] { display:none !important; }
+html, body { height:100%; }
+body { margin:0; background:var(--bg); color:var(--fg); font-family:var(--font); overflow:hidden; -webkit-tap-highlight-color:transparent; -webkit-user-select:none; user-select:none; }
+#stage { position:fixed; inset:0; width:100%; height:100%; display:block; background:var(--bg); touch-action:manipulation; }
+#cap { position:fixed; left:0; right:0; bottom:calc(env(safe-area-inset-bottom,0px) + 22px); box-sizing:border-box; padding:0 26px; text-align:center; font-size:22px; line-height:1.4; max-height:26vh; overflow:hidden; color:var(--eye); opacity:0; transition:opacity .35s; pointer-events:none; }
+#cap.on { opacity:.95; }
+#cap.hide { opacity:0 !important; }
+#dot { position:fixed; top:calc(env(safe-area-inset-top,0px) + 14px); right:16px; width:10px; height:10px; border-radius:50%; background:transparent; pointer-events:none; }
+#dot.wake { background:rgba(110,198,255,.35); }
+#dot.convo { background:#6ec6ff; }
+button { appearance:none; font:500 16px var(--font); color:var(--fg); background:var(--btn); border:1px solid var(--line); border-radius:22px; min-height:44px; padding:0 18px; cursor:pointer; }
+button:focus-visible, input:focus-visible, select:focus-visible { outline:2px solid var(--eye); outline-offset:2px; }
+#start { position:fixed; inset:0; background:var(--bg); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px; padding:24px; text-align:center; z-index:6; }
+#start h1 { margin:0; font-size:30px; font-weight:600; }
+#start p { margin:0; max-width:340px; line-height:1.55; color:#9fbcd1; font-size:16px; }
+#go { min-height:60px; padding:0 40px; font-size:20px; background:var(--eye); color:#04070d; border:0; border-radius:30px; }
+#sheet { position:fixed; left:0; right:0; bottom:0; height:60vh; height:60dvh; box-sizing:border-box; background:rgba(9,14,22,.97); border-top:1px solid var(--line); border-radius:18px 18px 0 0; z-index:4; overflow-y:auto; -webkit-overflow-scrolling:touch; transform:translateY(100%); visibility:hidden; transition:transform .3s, visibility 0s .3s; padding:14px 20px calc(env(safe-area-inset-bottom,0px) + 28px); -webkit-user-select:text; user-select:text; }
+#sheet.open { transform:none; visibility:visible; transition:transform .3s; }
+#sheet .in { max-width:460px; margin:0 auto; display:flex; flex-direction:column; gap:12px; }
+#sheet .top { display:flex; align-items:center; justify-content:space-between; }
+#sheet h2 { margin:0; font-size:22px; font-weight:600; }
+#sheet h3 { margin:10px 0 0; font-size:15px; font-weight:600; color:#8fb4cc; letter-spacing:.03em; }
+#sheet label { display:flex; flex-direction:column; gap:6px; font-size:15px; color:#9fbcd1; }
+#sheet label.row { flex-direction:row; align-items:center; gap:12px; color:var(--fg); font-size:17px; }
+#sheet input[type=checkbox] { width:22px; height:22px; accent-color:#6ec6ff; flex:none; }
+#sheet input[type=range] { width:100%; accent-color:#6ec6ff; }
+#sheet input[type=password], #sheet input[type=text], #sheet select { box-sizing:border-box; width:100%; font:16px var(--font); color:var(--fg); background:rgba(255,255,255,.06); border:1px solid var(--line); border-radius:12px; padding:10px 12px; min-height:44px; }
+#sheet small { color:#7f9db3; line-height:1.5; font-size:14px; }
+.chips { display:flex; flex-wrap:wrap; gap:8px; }
+.chip { display:inline-flex; align-items:center; gap:8px; font-size:15px; padding:0 14px; }
+.chip.sel { background:rgba(110,198,255,.3); border-color:var(--eye); }
+.sw { width:14px; height:14px; border-radius:50%; border:1px solid rgba(255,255,255,.45); display:inline-block; }
+.bar2 { display:flex; flex-wrap:wrap; gap:8px; }
+.bar2 button { font-size:14px; padding:0 12px; }
+#xl { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:8px; }
+.xr { display:flex; align-items:center; justify-content:space-between; gap:6px; background:rgba(255,255,255,.05); border:1px solid var(--line); border-radius:12px; padding:4px 6px 4px 10px; }
+.xr label { flex-direction:row; align-items:center; gap:8px; color:var(--fg); font-size:15px; min-width:0; }
+.xr button { min-height:36px; padding:0 12px; font-size:14px; flex:none; }
+.send { display:flex; gap:8px; }
+.send input { flex:1; min-width:0; }
+</style>
+</head>
+<body>
+<canvas id="stage" aria-label="Robot yüzü. Ayarlar için ekrana üç kez dokun."></canvas>
+<div id="cap" aria-live="polite"></div>
+<div id="dot" aria-hidden="true"></div>
+
+<div id="start">
+  <h1>Robot Yüz</h1>
+  <p>Başlatınca mikrofon ve hareket sensörü için izin isteyeceğim. Sonra "robot" diye seslen, hemen cevap vereyim. Ayarlar için ekrana üç kez dokun.</p>
+  <button id="go" type="button">Başlat</button>
+</div>
+
+<div id="sheet" role="dialog" aria-label="Ayarlar">
+  <div class="in">
+    <div class="top"><h2>Ayarlar</h2><button id="close" type="button">Kapat</button></div>
+    <label class="row"><input type="checkbox" id="micchk"> Mikrofon açık ("robot" diye seslen)</label>
+    <label class="row"><input type="checkbox" id="snd" checked> Sesli konuş</label>
+
+    <h3>SES</h3>
+    <div class="chips" id="vt"></div>
+    <div class="chips" id="vs"></div>
+    <label>Ton <input type="range" id="pt" min="0.6" max="1.5" step="0.05" value="1"></label>
+    <label>Cihaz sesi <select id="vn"></select></label>
+    <button id="vtest" type="button">Sesi dene</button>
+    <small id="vinfo"></small>
+
+    <h3>RENK</h3>
+    <div class="chips" id="cols"></div>
+
+    <h3>İFADELER</h3>
+    <small>Seçili ifadeler kendiliğinden sırayla kullanılır. Dene ile tek tek görebilirsin.</small>
+    <div class="bar2">
+      <button id="xall" type="button">Hepsini seç</button>
+      <button id="xnone" type="button">Hiçbirini seçme</button>
+      <button id="xplay" type="button">Seçilenleri oynat</button>
+    </div>
+    <div id="xl"></div>
+
+    <h3>SOHBET</h3>
+    <label>Yazarak konuş
+      <span class="send"><input type="text" id="txt" placeholder="Bir şey yaz" autocomplete="off"><button type="button" id="sendtxt">Gönder</button></span>
+    </label>
+    <label>Claude API anahtarı (isteğe bağlı)
+      <input type="password" id="key" placeholder="sk-ant-..." autocomplete="off">
+    </label>
+    <small>Anahtar girersen Claude ile gerçek sohbet ederim, girmezsen basit hazır cevaplar veririm. Anahtar yalnızca bu cihazda saklanır. Mikrofon açıkken konuşman tarayıcının konuşma tanıma servisine (Safari'de Apple, Chrome'da Google) gider.</small>
+    <small id="status"></small>
+    <button id="close2" type="button">Kapat</button>
+  </div>
+</div>
+
+<script>
+var $ = function (id) { return document.getElementById(id); };
+var cv = $('stage'), ctx = cv.getContext('2d');
+var W = 0, H = 0, dpr = 1;
+function resize() {
+  dpr = Math.min(window.devicePixelRatio || 1, 3);
+  W = window.innerWidth; H = window.innerHeight;
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+}
+window.addEventListener('resize', resize); resize();
+function rnd(a, b) { return a + Math.random() * (b - a); }
+function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+function lsGet(k, d) { try { var v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } }
+function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+
+/* ---------- ifade tanımları ---------- */
+var BASE = { lid: 1, sc: 1, smile: 0.6, mo: 0, happy: 0, asym: 0, brow: 0, tilt: 0, blush: 0, tear: 0, sweat: 0, tongue: 0, wink: 0, shake: 0, zz: 0 };
+function D(over) { var o = {}, k; for (k in BASE) o[k] = BASE[k]; for (k in over) o[k] = over[k]; return o; }
+var X = {
+  calm:       { n: 'Normal',    c: '#6ec6ff', e: 'box',    g: 'free',   d: [2200, 3600], k: 0.08, p: D({}) },
+  happy:      { n: 'Mutlu',     c: '#7be3b1', e: 'box',    g: 'free',   d: [2200, 3400], k: 0.08, p: D({ lid: 0.95, smile: 1, happy: 0.75 }) },
+  laugh:      { n: 'Kahkaha',   c: '#ffd166', e: 'box',    g: 'center', d: [1800, 2800], k: 0.15, p: D({ lid: 0.9, smile: 1, mo: 0.85, happy: 0.9, shake: 0.3 }) },
+  surprised:  { n: 'Şaşkın',    c: '#b9e2ff', e: 'box',    g: 'free',   d: [1400, 2200], k: 0.3,  p: D({ lid: 1.2, sc: 1.12, mo: 0.8, smile: 0 }) },
+  curious:    { n: 'Meraklı',   c: '#6ec6ff', e: 'box',    g: 'free',   d: [2400, 3600], k: 0.08, p: D({ lid: 1.05, smile: 0.25, asym: 0.28 }) },
+  sleepy:     { n: 'Uykulu',    plan: true },
+  angry:      { n: 'Kızgın',    c: '#ff5a5a', e: 'box',    g: 'center', d: [1800, 2800], k: 0.15, p: D({ lid: 0.85, smile: -0.7, brow: 1, shake: 0.12 }) },
+  sad:        { n: 'Üzgün',     c: '#6c8ae4', e: 'box',    g: 'slow',   d: [2200, 3400], k: 0.07, p: D({ lid: 0.8, smile: -0.8, brow: -1 }) },
+  cry:        { n: 'Ağlıyor',   c: '#5aa9ff', e: 'box',    g: 'down',   d: [2400, 3600], k: 0.08, p: D({ lid: 0.8, smile: -0.8, brow: -1, mo: 0.3, tear: 1, shake: 0.2 }) },
+  love:       { n: 'Aşık',      c: '#ff6fa5', e: 'heart',  g: 'center', d: [2400, 3600], k: 0.1,  p: D({ smile: 1, blush: 1 }) },
+  dizzy:      { n: 'Sersem',    c: '#c18bff', e: 'spiral', g: 'spin',   d: [2000, 2800], k: 0.2,  p: D({ lid: 0.95, smile: 0, mo: 0.5 }) },
+  suspicious: { n: 'Şüpheci',   c: '#ffb454', e: 'box',    g: 'side',   d: [2200, 3400], k: 0.08, p: D({ lid: 0.55, asym: 0.35, smile: -0.1, brow: 0.4, tilt: 0.8 }) },
+  shy:        { n: 'Utangaç',   c: '#ff9fc0', e: 'box',    g: 'shy',    d: [2200, 3400], k: 0.08, p: D({ lid: 0.9, smile: 0.5, blush: 1 }) },
+  playful:    { n: 'Şakacı',    c: '#ff9f43', e: 'box',    g: 'center', d: [1800, 2800], k: 0.12, p: D({ wink: 1, smile: 1, tongue: 1, happy: 0.35 }) },
+  excited:    { n: 'Heyecanlı', c: '#ffd93d', e: 'star',   g: 'center', d: [1800, 2800], k: 0.12, p: D({ smile: 1, mo: 0.6, shake: 0.25 }) },
+  scared:     { n: 'Korkmuş',   c: '#d4dde8', e: 'box',    g: 'free',   d: [1600, 2600], k: 0.3,  p: D({ lid: 1.3, sc: 1.1, smile: -0.3, mo: 0.25, sweat: 1, shake: 0.6, brow: -0.6 }) },
+  bored:      { n: 'Sıkılmış',  c: '#8fa3b5', e: 'box',    g: 'side',   d: [2400, 3600], k: 0.06, p: D({ lid: 0.5, smile: -0.1 }) },
+  cool:       { n: 'Havalı',    c: '#4ee0ff', e: 'box',    g: 'slow',   d: [2200, 3400], k: 0.08, p: D({ lid: 0.5, smile: 0.7, tilt: 0.8 }) },
+  sleepy1:    { c: '#5a8bd6', e: 'box', g: 'slow', p: D({ lid: 0.6, sc: 0.98, smile: 0.2 }) },
+  sleepy2:    { c: '#5a8bd6', e: 'box', g: 'down', p: D({ lid: 0.32, sc: 0.97, smile: 0.1 }) },
+  sleepy3:    { c: '#4f78bf', e: 'box', g: 'down', p: D({ lid: 0.12, sc: 0.97, smile: 0.05, zz: 1 }) },
+  jolt:       { c: '#6ec6ff', e: 'box', g: 'up',   p: D({ lid: 1, sc: 1.06, smile: 0, mo: 0.3 }) },
+  wake:       { c: '#b9e2ff', e: 'box', g: 'up',   p: D({ lid: 1.25, sc: 1.14, smile: 0, mo: 1 }) },
+  listen:     { c: '#8fe3ff', e: 'box', g: 'center', p: D({ lid: 1.15, sc: 1.06, smile: 0.3 }) },
+  think:      { c: '#a9b8ff', e: 'box', g: 'think',  p: D({ lid: 0.9, smile: 0, asym: 0.25, brow: 0.2 }) }
+};
+var ORDER = ['calm', 'happy', 'laugh', 'surprised', 'curious', 'sleepy', 'angry', 'sad', 'cry', 'love', 'dizzy', 'suspicious', 'shy', 'playful', 'excited', 'scared', 'bored', 'cool'];
+var cur = {}; (function () { for (var k in BASE) cur[k] = X.calm.p[k]; })();
+var enabled = {};
+(function () {
+  var all = true, arr = null;
+  try { arr = JSON.parse(lsGet('rv_expr', 'null')); } catch (e) { arr = null; }
+  for (var i = 0; i < ORDER.length; i++) enabled[ORDER[i]] = arr ? arr.indexOf(ORDER[i]) >= 0 : true;
+})();
+function enabledList() { return ORDER.filter(function (n) { return enabled[n]; }); }
+function saveEnabled() { lsSet('rv_expr', JSON.stringify(enabledList())); }
+
+/* ---------- renkler ---------- */
+var COLORS = [['auto', 'Otomatik', '#6ec6ff'], ['#6ec6ff', 'Mavi', '#6ec6ff'], ['#7be3b1', 'Yeşil', '#7be3b1'], ['#c18bff', 'Mor', '#c18bff'], ['#ff9f43', 'Turuncu', '#ff9f43'], ['#ff6fa5', 'Pembe', '#ff6fa5'], ['#ffd93d', 'Sarı', '#ffd93d'], ['#ff5a5a', 'Kırmızı', '#ff5a5a'], ['#f2f6fa', 'Beyaz', '#f2f6fa'], ['rainbow', 'Gökkuşağı', 'linear-gradient(90deg,#ff5a5a,#ffd93d,#7be3b1,#6ec6ff,#c18bff)']];
+var colorMode = lsGet('rv_col', 'auto');
+var col = [110, 198, 255], colStr = 'rgb(110,198,255)';
+function hexRgb(h) { return [parseInt(h.substr(1, 2), 16), parseInt(h.substr(3, 2), 16), parseInt(h.substr(5, 2), 16)]; }
+function hsl2rgb(h, s, l) {
+  h = ((h % 360) + 360) % 360 / 360;
+  function f(p, q, t) { if (t < 0) t += 1; if (t > 1) t -= 1; if (t < 1 / 6) return p + (q - p) * 6 * t; if (t < 1 / 2) return q; if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6; return p; }
+  var q = l < 0.5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q;
+  return [Math.round(f(p, q, h + 1 / 3) * 255), Math.round(f(p, q, h) * 255), Math.round(f(p, q, h - 1 / 3) * 255)];
+}
+
+/* ---------- planlar ---------- */
+function S(e, dur, k, g) { return { e: e, dur: dur, k: k || (X[e] && X[e].k) || 0.07, g: g || (X[e] && X[e].g) || 'free' }; }
+function sleepPlan(stay) {
+  var p = [S('calm', 1200, .08), S('sleepy1', 2600, .025, 'slow'), S('sleepy2', 2400, .025, 'down')];
+  if (stay) { p.push(S('sleepy3', 3600000, .03, 'down')); return p; }
+  return p.concat([S('jolt', 450, .4, 'up'), S('sleepy2', 2200, .03, 'slow'), S('sleepy3', 2000, .03, 'down'),
+    S('wake', 700, .35, 'up'), S('surprised', 1300, .25), S('calm', 1600, .08)]);
+}
+function pickPlan() {
+  var names = enabledList();
+  if (!names.length) names = ['calm'];
+  var n = 2 + Math.floor(Math.random() * 3), p = [], prev = '', i, name, x, tries;
+  for (i = 0; i < n; i++) {
+    tries = 0;
+    do { name = pick(names); tries++; } while (name === prev && names.length > 1 && tries < 6);
+    prev = name;
+    if (name === 'sleepy') { p = p.concat(sleepPlan(false)); continue; }
+    x = X[name];
+    p.push(S(name, rnd(x.d[0], x.d[1])));
+    if (name !== 'calm' && enabled.calm && Math.random() < 0.35) p.push(S('calm', rnd(900, 1600), .08));
+  }
+  return p;
+}
+var queue = [], step = null, stepEnd = 0;
+function playSet() {
+  var names = enabledList(), q = [], i;
+  for (i = 0; i < names.length; i++) {
+    if (names[i] === 'sleepy') q = q.concat([S('sleepy1', 1800, .03, 'slow'), S('sleepy2', 1800, .03, 'down'), S('sleepy3', 1500, .03, 'down'), S('wake', 600, .35, 'up')]);
+    else q.push(S(names[i], 2400, .12));
+  }
+  if (!q.length) return;
+  q.push(S('calm', 1200, .08));
+  queue = q; stepEnd = performance.now();
+}
+function tryExpr(name) {
+  if (name === 'sleepy') queue = [S('sleepy1', 1800, .03, 'slow'), S('sleepy2', 1800, .03, 'down'), S('sleepy3', 1500, .03, 'down'), S('wake', 600, .35, 'up'), S('calm', 1000, .08)];
+  else queue = [S(name, 3500, .12), S('calm', 800, .08)];
+  stepEnd = performance.now();
+}
+
+/* ---------- durumlar ---------- */
+var voice = 'idle';          /* idle, think, speak */
+var mode = 'wake';           /* wake: "robot" bekler, convo: sohbet açık */
+var wantListen = false;
+var speakExpr = 'calm', mAmp = 0, sheetOpen = false, resv = 190;
+function convoIdle() { return voice === 'idle' && mode === 'convo' && wantListen && !sleeping && !asleepFlat; }
+function effG() {
+  if (voice === 'think') return 'think';
+  if (voice === 'speak') return 'talk';
+  if (convoIdle()) return 'center';
+  return step ? step.g : 'free';
+}
+function setVoice(v) { voice = v; nextGaze = 0; }
+
+/* ---------- bakış ---------- */
+var lx = 0, ly = 0, tx = 0, ty = 0, gk = 0.15, nextGaze = 0;
+var jx = 0, jy = 0, tjx = 0, tjy = 0, nextJit = 0;
+var tbx = 0, tby = 0, ttx = 0, tty = 0;
+function sgn() { return Math.random() < 0.5 ? -1 : 1; }
+function newGaze(now) {
+  var g = effG();
+  if (g === 'free') {
+    if (Math.random() < 0.2) { tx = 0; ty = 0; } else { tx = Math.round(rnd(-9, 9)); ty = Math.round(rnd(-5, 5)); }
+    gk = 0.16; nextGaze = now + rnd(700, 1900);
+  } else if (g === 'slow') { tx = rnd(-3, 3); ty = rnd(1, 3); gk = 0.05; nextGaze = now + rnd(1500, 2800); }
+  else if (g === 'down') { tx = rnd(-2, 2); ty = rnd(5, 7); gk = 0.04; nextGaze = now + rnd(1800, 3000); }
+  else if (g === 'up') { tx = rnd(-2, 2); ty = rnd(-4, -2); gk = 0.3; nextGaze = now + 900; }
+  else if (g === 'center') { tx = rnd(-1, 1); ty = rnd(-1, 1); gk = 0.1; nextGaze = now + rnd(800, 1500); }
+  else if (g === 'think') { tx = rnd(-8, -4); ty = rnd(-5, -3); gk = 0.12; nextGaze = now + rnd(900, 1600); }
+  else if (g === 'side') { tx = sgn() * rnd(6, 9); ty = rnd(-1, 1); gk = 0.06; nextGaze = now + rnd(2200, 3800); }
+  else if (g === 'shy') { tx = sgn() * rnd(4, 7); ty = rnd(2, 4); gk = 0.08; nextGaze = now + rnd(1800, 3000); }
+  else if (g === 'talk') {
+    if (Math.random() < 0.7) { tx = rnd(-3, 3); ty = rnd(-2, 2); } else { tx = rnd(-8, 8); ty = rnd(-4, 4); }
+    gk = 0.12; nextGaze = now + rnd(800, 2000);
+  } else { nextGaze = now + 1000; }
+}
+
+/* ---------- göz kırpma ---------- */
+var blinking = false, bStart = 0, bDur = 190, nBlink = 1800, bm = 1;
+
+function startStep(now) {
+  if (!queue.length) queue = pickPlan();
+  step = queue.shift();
+  stepEnd = now + step.dur * rnd(0.9, 1.15);
+  nextGaze = 0;
+}
+
+/* ---------- hareket tepkileri ---------- */
+var sensorOn = false, sleeping = false, asleepFlat = false, flatSince = 0, hits = [], lastReact = 0;
+function react(kind) {
+  var now = performance.now();
+  if (voice !== 'idle') return;
+  if (kind === 'wake') queue = [S('wake', 700, .35, 'up'), S('surprised', 1200, .25), S('calm', 1500, .08)];
+  else if (kind === 'bump') queue = [S('surprised', 1300, .35), S('curious', 1800, .08), S('calm', 1000, .08)];
+  else if (kind === 'shake') queue = [S('dizzy', 2400, .2, 'spin'), S('surprised', 900, .3), S('calm', 1500, .08)];
+  stepEnd = now;
+}
+function wakeUp() { sleeping = false; asleepFlat = false; react('wake'); }
+
+function onMotion(e) {
+  var a = e.accelerationIncludingGravity;
+  if (!a || a.x == null) return;
+  sensorOn = true;
+  var now = performance.now();
+  var m = Math.sqrt(a.x * a.x + a.y * a.y + a.z * a.z), d = Math.abs(m - 9.81);
+  if (d > 11) hits.push(now);
+  while (hits.length && now - hits[0] > 700) hits.shift();
+  if (hits.length >= 4 && now - lastReact > 2500) {
+    lastReact = now; hits = []; sleeping = false; asleepFlat = false; react('shake'); return;
+  }
+  if ((sleeping || asleepFlat) && d > 3 && now - lastReact > 1500) { lastReact = now; wakeUp(); return; }
+  if (d > 5 && d <= 11 && now - lastReact > 4000) { lastReact = now; react('bump'); }
+}
+function onOrient(e) {
+  var b = e.beta, g = e.gamma;
+  if (b == null || g == null) return;
+  sensorOn = true;
+  ttx = clamp(g / 6, -8, 8);
+  tty = clamp((b - 55) / 10, -4, 4);
+  var now = performance.now();
+  var isFlat = Math.abs(b) < 18 && Math.abs(g) < 18;
+  if (isFlat) {
+    if (!flatSince) flatSince = now;
+    if (!asleepFlat && !sleeping && now - flatSince > 2500 && voice === 'idle') {
+      asleepFlat = true; queue = sleepPlan(true); stepEnd = now;
+    }
+  } else {
+    flatSince = 0;
+    if (asleepFlat && (Math.abs(b) > 30 || Math.abs(g) > 30)) wakeUp();
+  }
+}
+function attachSensors() {
+  window.addEventListener('devicemotion', onMotion);
+  window.addEventListener('deviceorientation', onOrient);
+}
+
+/* ---------- dokunma: 1 = irkil, 3 = ayarlar ---------- */
+var taps = 0, tapT = 0;
+cv.addEventListener('click', function () {
+  if (sheetOpen) return;
+  taps++; clearTimeout(tapT);
+  if (taps >= 3) { taps = 0; openSheet(); return; }
+  tapT = setTimeout(function () {
+    var n = taps; taps = 0;
+    if (n === 1) { if (sleeping || asleepFlat) wakeUp(); else react('bump'); }
+  }, 380);
+});
+
+/* ---------- altyazı ---------- */
+var capTimer = 0;
+function showCap(t, interim) {
+  var c = $('cap'); c.textContent = t; c.classList.add('on');
+  clearTimeout(capTimer);
+  capTimer = setTimeout(function () { c.classList.remove('on'); }, interim ? 3500 : Math.max(4000, t.length * 80));
+}
+
+/* ---------- ses ayarları ---------- */
+var soundOn = lsGet('rv_snd', '1') === '1';
+var apiKey = lsGet('rv_key', '');
+var robotName = lsGet('rv_name', 'Robot');
+var vtype = lsGet('rv_vt', 'female'), spMode = lsGet('rv_sp', 'normal');
+var pitchMul = parseFloat(lsGet('rv_pt', '1')) || 1, voiceName = lsGet('rv_vn', '');
+var trVoices = [], speakTok = 0, convoUntil = 0;
+var FEM = ['yelda', 'emel', 'filiz', 'tuba', 'zeynep', 'selin', 'ayşe', 'seda', 'google türkçe'];
+var MALE = ['cem', 'tolga', 'kerem', 'mehmet', 'ahmet', 'ali', 'murat'];
+var VTYPES = [['female', 'Kadın'], ['male', 'Erkek'], ['child', 'Çocuk'], ['robot', 'Robot'], ['device', 'Cihaz sesi']];
+var VBASE = { female: { p: 1.1, r: 1 }, male: { p: 0.8, r: 0.95 }, child: { p: 1.6, r: 1.1 }, robot: { p: 0.55, r: 0.9 }, device: { p: 1, r: 1 } };
+var SPEEDS = [['slow', 'Yavaş', 0.8], ['normal', 'Normal', 1], ['fast', 'Hızlı', 1.25]];
+function loadVoices() {
+  if (!window.speechSynthesis) return;
+  var vs = speechSynthesis.getVoices() || [];
+  trVoices = vs.filter(function (v) { return (v.lang || '').toLowerCase().indexOf('tr') === 0; });
+  fillVoiceSelect();
+}
+if (window.speechSynthesis) { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
+function nameHas(v, list) { var n = v.name.toLowerCase(); for (var i = 0; i < list.length; i++) if (n.indexOf(list[i]) >= 0) return true; return false; }
+function pickVoice() {
+  var i;
+  if (!trVoices.length) return null;
+  if (voiceName) { for (i = 0; i < trVoices.length; i++) if (trVoices[i].name === voiceName) return trVoices[i]; }
+  var list = vtype === 'female' ? FEM : vtype === 'male' ? MALE : null;
+  if (list) { for (i = 0; i < trVoices.length; i++) if (nameHas(trVoices[i], list)) return trVoices[i]; }
+  return trVoices[0];
+}
+function speedMul() { for (var i = 0; i < SPEEDS.length; i++) if (SPEEDS[i][0] === spMode) return SPEEDS[i][2]; return 1; }
+function unlockSpeech() {
+  try { if (window.speechSynthesis) { var u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } } catch (e) {}
+}
+function speak(text, expr, after) {
+  var tok = ++speakTok, done = false;
+  stopRec();
+  speakExpr = X[expr] ? expr : 'calm'; setVoice('speak'); showCap(text);
+  function fin() {
+    if (done || tok !== speakTok) return;
+    done = true; setVoice('idle');
+    if (after) after();
+    if (mode === 'convo') convoUntil = performance.now() + 12000;
+    resumeListen(300);
+  }
+  if (!soundOn || !window.speechSynthesis) { setTimeout(fin, Math.max(1500, text.length * 65)); return; }
+  try { speechSynthesis.cancel(); } catch (e) {}
+  var u = new SpeechSynthesisUtterance(text);
+  var base = VBASE[vtype] || VBASE.female, v = pickVoice();
+  u.lang = 'tr-TR'; if (v) u.voice = v;
+  u.pitch = clamp(base.p * pitchMul, 0.1, 2);
+  u.rate = clamp(base.r * speedMul(), 0.1, 2);
+  u.onend = fin; u.onerror = fin;
+  speechSynthesis.speak(u);
+  setTimeout(fin, 20000 + text.length * 100);
+}
+
+/* ---------- cevaplar ---------- */
+var hist = [];
+function norm(s) { return s.toLocaleLowerCase('tr-TR').replace(/[.,!?;:]/g, ' ').replace(/\s+/g, ' ').trim(); }
+var JOKES = [
+  "Bilgisayar neden doktora gitmiş? Çünkü virüs kapmış.",
+  "Termos neden zeki? Çünkü sıcağı sıcak, soğuğu soğuk tutmayı biliyor.",
+  "Kalem neden mutsuz? Çünkü hep sivri insanlarla uğraşıyor."
+];
+function localReply(raw) {
+  var s = norm(raw), m;
+  if ((m = s.match(/(?:adın|adını|ismin|ismini)\s+(.+?)\s+olsun/))) {
+    robotName = m[1]; lsSet('rv_name', robotName);
+    return { text: "Tamam, bundan sonra adım " + robotName + ".", expr: 'happy' };
+  }
+  if (/(^| )(uyu|uyku vakti|iyi geceler)( |$)/.test(s)) return { text: "İyi geceler! Gözlerim kapanıyor.", expr: 'calm', act: 'sleep' };
+  if (/(^| )(uyan|günaydın)( |$)/.test(s)) return { text: "Günaydın! Ne güzel bir gün.", expr: 'happy', act: 'wake' };
+  if (/kız(gın)? ol|sinirlen|kızdır/.test(s)) return { text: "Hmph! Böyle mi kızayım?", expr: 'angry' };
+  if (/üzül|üzgün ol/.test(s)) return { text: "Of, canım sıkıldı biraz.", expr: 'sad' };
+  if (/ağla/.test(s)) return { text: "Huhu, ağlıyorum.", expr: 'cry' };
+  if (/aşık ol|kalp/.test(s)) return { text: "Ooo, kalpler!", expr: 'love' };
+  if (/kahkaha|kahkah/.test(s)) return { text: "Hahaha! Çok komik!", expr: 'laugh' };
+  if (/göz kırp|şakacı ol/.test(s)) return { text: "Hehe, sana bir göz kırptım!", expr: 'playful' };
+  if (/korkut|korktum/.test(s)) return { text: "Aaa! Çok korktum!", expr: 'scared' };
+  if (/heyecanlan|yıldız/.test(s)) return { text: "Vay canına! Çok heyecanlıyım!", expr: 'excited' };
+  if (/(^| )(merhaba|selam|hey|mrb)( |$)/.test(s)) return { text: pick(["Merhaba! Seni gördüğüme sevindim.", "Selam! Bugün nasılsın?", "Hey! Buradayım."]), expr: 'happy' };
+  if (/nasılsın|naber|ne haber|iyi misin/.test(s)) return { text: pick(["İyiyim, teşekkürler! Sen nasılsın?", "Çok iyiyim, pilim dolu!"]), expr: 'happy' };
+  if (/adın ne|ismin ne|kimsin/.test(s)) return { text: "Ben " + robotName + ", senin küçük robot arkadaşınım.", expr: 'happy' };
+  if (/saat kaç/.test(s)) { var d = new Date(); return { text: "Saat " + d.getHours() + " " + (d.getMinutes() < 10 ? "sıfır " : "") + d.getMinutes(), expr: 'calm' }; }
+  if (/bugün|tarih|günlerden/.test(s)) return { text: "Bugün " + new Date().toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' }), expr: 'calm' };
+  if (/şaka|fıkra|güldür/.test(s)) return { text: pick(JOKES), expr: 'laugh' };
+  if (/teşekkür|sağ ol|eyvallah/.test(s)) return { text: pick(["Rica ederim!", "Ne demek, her zaman!"]), expr: 'happy' };
+  if (/seni seviyorum|aferin|harikasın|çok iyisin/.test(s)) return { text: "Ben de seni seviyorum, yani bir robot ne kadar sevebilirse!", expr: 'love' };
+  if (/şaşır/.test(s)) return { text: "Oha! Gerçekten mi?", expr: 'surprised' };
+  if (/güle|gülümse/.test(s)) return { text: "Hihi, böyle mi?", expr: 'happy' };
+  if (/hava/.test(s)) return { text: "Hava durumuna bakamıyorum ama pencereden bakabilirsin.", expr: 'curious' };
+  return { text: pick(["Bunu tam anlayamadım, bir daha söyler misin?", "Hmm, ilginç. Biraz daha anlat.", "Şimdilik basit şeyleri anlıyorum. Ayarlardan Claude anahtarını girersen çok daha iyi sohbet ederim."]), expr: 'curious' };
+}
+function guessExpr(t) {
+  var s = norm(t);
+  if (/haha|hehe|şaka|komik/.test(s)) return 'laugh';
+  if (/seviyorum|aşk|kalp/.test(s)) return 'love';
+  if (/üzgün|maalesef|ne yazık|üzüldüm/.test(s)) return 'sad';
+  if (/vay|inanılmaz|harika|muhteşem/.test(s)) return 'excited';
+  if (t.indexOf('!') >= 0) return 'happy';
+  if (t.indexOf('?') >= 0) return 'curious';
+  return 'calm';
+}
+function askClaude(text) {
+  hist.push({ role: 'user', content: text });
+  if (hist.length > 12) hist = hist.slice(-12);
+  while (hist.length && hist[0].role !== 'user') hist.shift();
+  return fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+    body: JSON.stringify({
+      model: 'claude-haiku-5-5', max_tokens: 220,
+      system: 'Sen "' + robotName + '" adlı, ekranında yüz olan sevimli bir robotsun. Kullanıcıyla Türkçe sesli sohbet ediyorsun. En fazla iki kısa cümleyle cevap ver. Emoji, madde işareti ve biçimlendirme kullanma. Samimi ve meraklı ol.',
+      messages: hist
+    })
+  }).then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
+    .then(function (j) {
+      var t = (j.content && j.content[0] && j.content[0].text) || '';
+      if (!t) throw new Error('bos');
+      hist.push({ role: 'assistant', content: t });
+      return { text: t, expr: guessExpr(t) };
+    }).catch(function (err) { hist.pop(); throw err; });
+}
+function getReply(text) {
+  var local = localReply(text);
+  if (local.act) return Promise.resolve(local);
+  if (apiKey) {
+    return askClaude(text).catch(function () {
+      showCap("Claude'a ulaşamadım, hazır cevaplarla devam ediyorum.", true);
+      return local;
+    });
+  }
+  return Promise.resolve(local);
+}
+function respond(text) {
+  if (sleeping || asleepFlat) { sleeping = false; asleepFlat = false; queue = [S('calm', 1500, .08)]; stepEnd = performance.now(); }
+  stopRec(); setVoice('think'); showCap(text, true);
+  var t0 = performance.now();
+  getReply(text).then(function (r) {
+    var wait = Math.max(0, 500 - (performance.now() - t0));
+    setTimeout(function () {
+      speak(r.text, r.expr, function () {
+        if (r.act === 'sleep') { sleeping = true; queue = sleepPlan(true); stepEnd = performance.now(); setMode('wake'); }
+        else if (r.act === 'wake') { wakeUp(); }
+      });
+    }, wait);
+  });
+}
+
+/* ---------- sürekli dinleme ve "robot" uyandırması ---------- */
+var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+var rec = null, recOn = false, restartT = 0, errDelay = 0, failCount = 0;
+function setMode(m) { mode = m; syncDot(); }
+function syncDot() { $('dot').className = !wantListen ? '' : (mode === 'convo' ? 'convo' : 'wake'); }
+function syncMic() { $('micchk').checked = wantListen; syncDot(); }
+function wakeWords() {
+  var w = ['robot', 'ropot', 'rubot'];
+  var n = norm(robotName);
+  if (n && n !== 'robot' && w.indexOf(n) < 0) w.push(n);
+  return w;
+}
+function wakeEnd(s) {
+  var w = wakeWords(), best = -1;
+  for (var i = 0; i < w.length; i++) {
+    var j = s.indexOf(w[i]);
+    if (j >= 0) { var e = j + w[i].length; if (best < 0 || e < best) best = e; }
+  }
+  return best;
+}
+function stripWake(s, end) {
+  return s.slice(end).replace(/^[\s,]+/, '').replace(/^(ya|hey|bak|dinle)\s+/, '').trim();
+}
+function stopRec() {
+  clearTimeout(restartT);
+  if (rec) { var r = rec; rec = null; r.onend = null; r.onerror = null; r.onresult = null; try { r.abort(); } catch (e) {} }
+  recOn = false;
+}
+function resumeListen(delay) {
+  clearTimeout(restartT);
+  if (!wantListen || document.hidden) return;
+  restartT = setTimeout(startRec, delay || 250);
+}
+function ack() { speak(pick(["Efendim?", "Buradayım!", "Dinliyorum."]), 'curious'); }
+function handle(text) {
+  var now = performance.now();
+  if (!text) {
+    if (mode === 'convo' && now > convoUntil) { setMode('wake'); showCap("Beni çağırmak için \"robot\" de.", true); }
+    var d = errDelay || 250; errDelay = 0;
+    resumeListen(d); return;
+  }
+  failCount = 0;
+  var s = norm(text), end = wakeEnd(s);
+  if (mode === 'wake') {
+    if (end < 0) { resumeListen(250); return; }
+    var rest = stripWake(s, end);
+    setMode('convo'); convoUntil = now + 12000;
+    if (rest.length > 1) respond(rest); else { if (sleeping || asleepFlat) wakeUp(); ack(); }
+    return;
+  }
+  if (end >= 0 && end <= 8) {
+    var rest2 = stripWake(s, end);
+    if (rest2.length > 1) s = rest2; else { ack(); return; }
+  }
+  respond(s);
+}
+function startRec() {
+  if (!SR || !wantListen || recOn || document.hidden || voice === 'speak' || voice === 'think') return;
+  var r = new SR();
+  rec = r;
+  r.lang = 'tr-TR'; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
+  var got = '', interim = '';
+  r.onstart = function () { recOn = true; syncDot(); };
+  r.onresult = function (e) {
+    var t = '';
+    for (var i = e.resultIndex; i < e.results.length; i++) {
+      t += e.results[i][0].transcript;
+      if (e.results[i].isFinal) got = t;
+    }
+    interim = t;
+    if (mode === 'convo') showCap(t, true);
+  };
+  r.onerror = function (e) {
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+      wantListen = false; syncMic();
+      showCap("Mikrofon veya konuşma tanıma izni yok. Tarayıcı ayarlarından izin verip ayarlardan mikrofonu aç.");
+    } else if (e.error === 'network' || e.error === 'audio-capture') {
+      failCount++; errDelay = 2000;
+      if (failCount > 6) { wantListen = false; syncMic(); showCap("Mikrofona ulaşamıyorum. Ayarlardan mikrofonu tekrar aç."); }
+    }
+  };
+  r.onend = function () {
+    recOn = false;
+    if (rec !== r) return;
+    rec = null;
+    handle((got || interim || '').trim());
+  };
+  try { r.start(); } catch (e) { rec = null; recOn = false; resumeListen(800); }
+}
+document.addEventListener('visibilitychange', function () {
+  if (document.hidden) stopRec(); else resumeListen(300);
+});
+
+/* ---------- ayar paneli ---------- */
+function chip(label, sel, fn, swatch) {
+  var b = document.createElement('button');
+  b.type = 'button'; b.className = 'chip' + (sel ? ' sel' : '');
+  if (swatch) { var s = document.createElement('span'); s.className = 'sw'; s.style.background = swatch; b.appendChild(s); }
+  b.appendChild(document.createTextNode(label));
+  b.addEventListener('click', fn);
+  return b;
+}
+function renderVoiceChips() {
+  var vt = $('vt'), vs = $('vs'), i;
+  vt.textContent = ''; vs.textContent = '';
+  VTYPES.forEach(function (t) { vt.appendChild(chip(t[1], vtype === t[0], function () { vtype = t[0]; lsSet('rv_vt', vtype); voiceName = ''; lsSet('rv_vn', ''); renderVoiceChips(); fillVoiceSelect(); }, null)); });
+  SPEEDS.forEach(function (t) { vs.appendChild(chip(t[1], spMode === t[0], function () { spMode = t[0]; lsSet('rv_sp', spMode); renderVoiceChips(); }, null)); });
+}
+function fillVoiceSelect() {
+  var sel = $('vn'); if (!sel) return;
+  sel.textContent = '';
+  var o = document.createElement('option'); o.value = ''; o.textContent = 'Otomatik'; sel.appendChild(o);
+  trVoices.forEach(function (v) { var p = document.createElement('option'); p.value = v.name; p.textContent = v.name; sel.appendChild(p); });
+  sel.value = voiceName;
+  var info = $('vinfo');
+  if (info) info.textContent = trVoices.length ? ('Cihazında ' + trVoices.length + ' Türkçe ses var. Seçtiğin ses tipi (kadın, erkek) cihazda yoksa ton değiştirilerek taklit edilir.') : 'Cihazında Türkçe ses bulunamadı, varsayılan ses kullanılır.';
+}
+function renderColors() {
+  var c = $('cols'); c.textContent = '';
+  COLORS.forEach(function (t) { c.appendChild(chip(t[1], colorMode === t[0], function () { colorMode = t[0]; lsSet('rv_col', colorMode); renderColors(); }, t[2])); });
+}
+function renderExprs() {
+  var box = $('xl'); box.textContent = '';
+  ORDER.forEach(function (name) {
+    var row = document.createElement('div'); row.className = 'xr';
+    var lab = document.createElement('label');
+    var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !!enabled[name];
+    cb.addEventListener('change', function () { enabled[name] = cb.checked; saveEnabled(); });
+    lab.appendChild(cb); lab.appendChild(document.createTextNode(X[name].n));
+    var tb = document.createElement('button'); tb.type = 'button'; tb.textContent = 'Dene';
+    tb.addEventListener('click', function () { tryExpr(name); });
+    row.appendChild(lab); row.appendChild(tb); box.appendChild(row);
+  });
+}
+function openSheet() {
+  $('snd').checked = soundOn; $('key').value = apiKey; $('pt').value = String(pitchMul);
+  $('micchk').checked = wantListen; $('micchk').disabled = !SR;
+  renderVoiceChips(); fillVoiceSelect(); renderColors(); renderExprs();
+  $('status').textContent = 'Hareket sensörü: ' + (sensorOn ? 'çalışıyor' : 'veri gelmedi') + '. Konuşma tanıma: ' + (SR ? 'var' : 'yok') + '.';
+  sheetOpen = true; $('sheet').classList.add('open'); $('cap').classList.add('hide');
+}
+function closeSheet() {
+  apiKey = $('key').value.trim(); lsSet('rv_key', apiKey);
+  sheetOpen = false; $('sheet').classList.remove('open'); $('cap').classList.remove('hide');
+}
+$('close').addEventListener('click', closeSheet);
+$('close2').addEventListener('click', closeSheet);
+$('snd').addEventListener('change', function () { soundOn = $('snd').checked; lsSet('rv_snd', soundOn ? '1' : '0'); });
+$('micchk').addEventListener('change', function () {
+  if (!SR) { $('micchk').checked = false; return; }
+  if ($('micchk').checked) { wantListen = true; failCount = 0; startRec(); }
+  else { wantListen = false; stopRec(); setMode('wake'); }
+  syncDot();
+});
+$('pt').addEventListener('input', function () { pitchMul = parseFloat($('pt').value) || 1; lsSet('rv_pt', String(pitchMul)); });
+$('vn').addEventListener('change', function () { voiceName = $('vn').value; lsSet('rv_vn', voiceName); });
+$('vtest').addEventListener('click', function () {
+  soundOn = $('snd').checked;
+  unlockSpeech();
+  speak("Merhaba! Ben senin robotunum. Beni böyle mi konuştursam?", 'happy');
+});
+$('xall').addEventListener('click', function () { ORDER.forEach(function (n) { enabled[n] = true; }); saveEnabled(); renderExprs(); });
+$('xnone').addEventListener('click', function () { ORDER.forEach(function (n) { enabled[n] = false; }); saveEnabled(); renderExprs(); });
+$('xplay').addEventListener('click', playSet);
+function sendText() {
+  var v = $('txt').value.trim();
+  if (!v) return;
+  $('txt').value = ''; apiKey = $('key').value.trim(); lsSet('rv_key', apiKey);
+  respond(v);
+}
+$('sendtxt').addEventListener('click', sendText);
+$('txt').addEventListener('keydown', function (e) { if (e.key === 'Enter') sendText(); });
+
+/* ---------- başlat ---------- */
+$('go').addEventListener('click', function () {
+  $('start').hidden = true;
+  unlockSpeech();
+  var needsPerm = typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function';
+  if (needsPerm) {
+    var ps = [DeviceMotionEvent.requestPermission()];
+    if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') ps.push(DeviceOrientationEvent.requestPermission());
+    Promise.all(ps.map(function (p) { return p.catch(function () { return 'denied'; }); })).then(function (r) {
+      var ok = r.every(function (x) { return x === 'granted'; });
+      if (ok) attachSensors();
+    });
+  } else { attachSensors(); }
+  if (SR) {
+    wantListen = true; syncMic(); startRec();
+    showCap("Hazırım. \"Robot\" diye seslen. Ayarlar için ekrana 3 kez dokun.");
+  } else {
+    showCap("Bu tarayıcı sesi yazıya çeviremiyor. Ayarlar için ekrana 3 kez dokun, yazarak konuşabilirsin.");
+  }
+});
+
+/* ---------- çizim ---------- */
+function rr(x, y, w, h, r) {
+  r = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h);
+  ctx.fill();
+}
+function drawHeart(cx, cy, s, sy) {
+  ctx.beginPath();
+  ctx.moveTo(cx, cy + s * 0.9 * sy);
+  ctx.bezierCurveTo(cx + s * 1.6, cy - s * 0.1 * sy, cx + s * 0.8, cy - s * 1.2 * sy, cx, cy - s * 0.45 * sy);
+  ctx.bezierCurveTo(cx - s * 0.8, cy - s * 1.2 * sy, cx - s * 1.6, cy - s * 0.1 * sy, cx, cy + s * 0.9 * sy);
+  ctx.fill();
+}
+function drawStar(cx, cy, R, r, rot, sy) {
+  ctx.beginPath();
+  for (var i = 0; i < 10; i++) {
+    var a = rot + i * Math.PI / 5 - Math.PI / 2, rad = (i % 2 === 0) ? R : r;
+    var px = cx + Math.cos(a) * rad, py = cy + Math.sin(a) * rad * sy;
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  }
+  ctx.closePath(); ctx.fill();
+}
+function drawSpiral(cx, cy, R, rot, sy, lw) {
+  ctx.beginPath(); ctx.lineWidth = lw;
+  for (var i = 0; i <= 60; i++) {
+    var t = i / 60, a = rot + t * Math.PI * 5, rad = R * t;
+    var px = cx + Math.cos(a) * rad, py = cy + Math.sin(a) * rad * sy;
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+}
+function poly(pts) {
+  ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+  for (var i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+  ctx.closePath(); ctx.fill();
+}
+
+var last = 0, capColTick = 0;
+function frame(now) {
+  var dt = last ? Math.min(now - last, 60) : 16.7; last = now;
+  var s = dt / 16.7;
+  function sm(k) { return 1 - Math.pow(1 - k, s); }
+
+  if (!step || now > stepEnd) startStep(now);
+  var spin = (effG() === 'spin');
+  if (spin) { tx = Math.cos(now / 110) * 8; ty = Math.sin(now / 110) * 5; gk = 0.5; }
+  else if (now > nextGaze) newGaze(now);
+
+  var en = voice === 'think' ? 'think' : voice === 'speak' ? speakExpr : (convoIdle() ? 'listen' : step.e);
+  var def = X[en] || X.calm;
+  if (def.plan) def = X.calm;
+  var k = sm((voice !== 'idle' || convoIdle()) ? 0.15 : step.k), p;
+  for (p in BASE) cur[p] += (def.p[p] - cur[p]) * k;
+  var es = def.e || 'box';
+
+  var tc = colorMode === 'rainbow' ? hsl2rgb(now / 60, 0.85, 0.68) : (colorMode === 'auto' ? hexRgb(def.c) : hexRgb(colorMode));
+  var ck = sm(0.08);
+  col[0] += (tc[0] - col[0]) * ck; col[1] += (tc[1] - col[1]) * ck; col[2] += (tc[2] - col[2]) * ck;
+  colStr = 'rgb(' + Math.round(col[0]) + ',' + Math.round(col[1]) + ',' + Math.round(col[2]) + ')';
+  if (++capColTick % 6 === 0) $('cap').style.color = colStr;
+
+  lx += (tx - lx) * sm(gk); ly += (ty - ly) * sm(gk);
+  if (now > nextJit) { tjx = rnd(-0.7, 0.7); tjy = rnd(-0.5, 0.5); nextJit = now + rnd(250, 700); }
+  jx += (tjx - jx) * sm(0.3); jy += (tjy - jy) * sm(0.3);
+  tbx += (ttx - tbx) * sm(0.1); tby += (tty - tby) * sm(0.1);
+
+  if (!blinking && now > nBlink) { blinking = true; bStart = now; bDur = cur.lid < 0.5 ? 620 : 190; }
+  if (blinking) {
+    var t = now - bStart;
+    if (t >= bDur) {
+      blinking = false; bm = 1;
+      if (cur.lid >= 0.5 && Math.random() < 0.15) nBlink = now + 260;
+      else nBlink = now + (cur.lid < 0.5 ? rnd(900, 2200) : rnd(2200, 5200));
+    } else { bm = 1 - Math.sin(Math.PI * t / bDur); }
+  }
+
+  var ampT = voice === 'speak' ? 0.12 + 0.75 * Math.abs(Math.sin(now / 95) * Math.sin(now / 310 + 1)) : 0;
+  mAmp += (ampT - mAmp) * sm(0.4);
+  var mo = clamp(Math.max(cur.mo, mAmp), 0, 1);
+
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#04070d'; ctx.fillRect(0, 0, W, H);
+
+  var resvT = sheetOpen ? Math.max(120, $('sheet').offsetHeight) : clamp(H * 0.26, 110, 190);
+  resv += (resvT - resv) * sm(0.15);
+  var availH = Math.max(H - resv - 8, 110);
+  var u = Math.min(W / 128, availH / 64);
+  var ox = (W - 128 * u) / 2, oy = Math.max(10, (availH - 64 * u) / 2);
+  var gx = lx + jx + tbx + Math.sin(now / 35) * cur.shake * 1.2;
+  var gy = ly + jy + tby + Math.sin(now / 1100) * 0.6 + Math.cos(now / 41) * cur.shake * 0.8;
+  var w = 30 * cur.sc;
+  var hL = Math.max(2.5, 36 * cur.lid * bm * (1 + cur.asym));
+  var hR = Math.max(2.5, 36 * cur.lid * bm * (1 - cur.asym) * (1 - 0.92 * cur.wink));
+  var cxs = [38 + gx, 90 + gx], hs = [hL, hR], i;
+  var bg = '#04070d';
+
+  ctx.fillStyle = colStr; ctx.strokeStyle = colStr;
+  for (i = 0; i < 2; i++) {
+    var cx = cxs[i], h = hs[i], cy = 24 + gy, top = cy - h / 2, sq = clamp(h / 36, 0.12, 1.4);
+    if (es === 'heart') {
+      drawHeart(ox + cx * u, oy + cy * u, w * 0.58 * u * (1 + 0.08 * Math.sin(now / 160)), sq);
+    } else if (es === 'star') {
+      drawStar(ox + cx * u, oy + cy * u, w * 0.64 * u, w * 0.27 * u, now / 900, sq);
+    } else if (es === 'spiral') {
+      drawSpiral(ox + cx * u, oy + cy * u, w * 0.5 * u, (now / 150) * (i ? -1 : 1), sq, 2.1 * u);
+    } else {
+      rr(ox + (cx - w / 2) * u, oy + top * u, w * u, h * u, 9 * u);
+      if (Math.abs(cur.brow) > 0.05 && h > 6) {
+        var inner = i === 0 ? cx + w / 2 : cx - w / 2, outer = i === 0 ? cx - w / 2 : cx + w / 2;
+        ctx.fillStyle = bg;
+        if (cur.brow > 0) poly([[ox + outer * u, oy + (top - 1) * u], [ox + inner * u, oy + (top - 1) * u], [ox + inner * u, oy + (top + 8 * cur.brow * sq) * u]]);
+        else poly([[ox + inner * u, oy + (top - 1) * u], [ox + outer * u, oy + (top - 1) * u], [ox + outer * u, oy + (top + 7 * (-cur.brow) * sq) * u]]);
+        ctx.fillStyle = colStr;
+      }
+      if (cur.happy > 0.02) {
+        ctx.fillStyle = bg;
+        ctx.beginPath();
+        ctx.ellipse(ox + cx * u, oy + (top + h + 0.1 * h) * u, w * 0.62 * u, h * 0.75 * cur.happy * u, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = colStr;
+      }
+    }
+  }
+
+  if (cur.blush > 0.03) {
+    ctx.fillStyle = 'rgba(255,110,150,' + (0.5 * cur.blush).toFixed(3) + ')';
+    for (i = 0; i < 2; i++) { ctx.beginPath(); ctx.ellipse(ox + cxs[i] * u, oy + (45 + gy * 0.3) * u, 8 * u, 3.2 * u, 0, 0, Math.PI * 2); ctx.fill(); }
+  }
+  if (cur.tear > 0.03) {
+    for (i = 0; i < 2; i++) {
+      var ph = ((now / 600) + i * 0.5) % 1;
+      ctx.fillStyle = 'rgba(143,208,255,' + (cur.tear * (1 - ph)).toFixed(3) + ')';
+      ctx.beginPath();
+      ctx.ellipse(ox + (cxs[i] + (i ? 1 : -1) * w * 0.25) * u, oy + (24 + gy + hs[i] / 2 + ph * 12) * u, 1.6 * u, 2.4 * u, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  if (cur.sweat > 0.03) {
+    var sp = (now / 700) % 1;
+    ctx.fillStyle = 'rgba(191,230,255,' + cur.sweat.toFixed(3) + ')';
+    ctx.beginPath();
+    ctx.ellipse(ox + (cxs[1] + w / 2 - 2) * u, oy + (6 + sp * 5) * u, 1.6 * u, 2.4 * u, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  var mx = 64 + gx / 2, my = 50 + gy * 0.3;
+  var yL = my, yR = my - cur.tilt * 3;
+  var ctrlY = (yL + yR) / 2 + 10 * cur.smile + 2 + Math.sin(now / 45) * cur.shake * 1.2;
+  ctx.strokeStyle = colStr; ctx.lineWidth = 2.4 * u; ctx.lineCap = 'round';
+  if (mo < 0.98) {
+    ctx.globalAlpha = 1 - mo; ctx.beginPath();
+    ctx.moveTo(ox + (mx - 9) * u, oy + yL * u);
+    ctx.quadraticCurveTo(ox + mx * u, oy + ctrlY * u, ox + (mx + 9) * u, oy + yR * u);
+    ctx.stroke();
+  }
+  if (mo > 0.02) {
+    ctx.globalAlpha = mo; ctx.beginPath();
+    ctx.ellipse(ox + mx * u, oy + (my + 4) * u, (2.5 + 3 * mo) * u, (1 + 4.2 * mo) * u, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  if (cur.tongue > 0.05) {
+    ctx.fillStyle = '#ff7aa2';
+    ctx.beginPath();
+    ctx.ellipse(ox + (mx + 3) * u, oy + ((yL + yR) / 2 + (10 * cur.smile + 2) / 2 + 3.5) * u, 3 * u, 4 * cur.tongue * u, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  if (cur.zz > 0.05) {
+    ctx.fillStyle = colStr;
+    for (i = 0; i < 3; i++) {
+      var zp = ((now / 1800) + i / 3) % 1;
+      ctx.globalAlpha = cur.zz * (1 - zp);
+      ctx.font = 'bold ' + ((4 + i * 1.5) * u) + 'px ' + 'sans-serif';
+      ctx.fillText('z', ox + (100 + zp * 8 + i * 2) * u, oy + (16 - zp * 10) * u);
+    }
+    ctx.globalAlpha = 1;
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
